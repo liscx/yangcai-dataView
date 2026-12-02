@@ -132,7 +132,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
         <div class="modal-head">
           <div>
             <h2>新点收益明细</h2>
-            <span class="modal-sub">按供应商分组折叠 · 数值取自《阳光优采供应商结算.xlsx》真实数据</span>
+            <span class="modal-sub">- 按供应商分组折叠 · 数值取自《阳光优采供应商结算.xlsx--陆文科》</span>
+            <span class="modal-sub">- 每月新对账数据待相关人员更新后，大屏数据同步更新&emsp;&emsp;<span style="color: red">当前最新数据时间：2026年10月</span></span>
           </div>
           <button class="close-btn" aria-label="关闭" @click="emit('close')">×</button>
         </div>

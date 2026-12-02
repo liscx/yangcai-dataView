@@ -1,6 +1,6 @@
 <script setup>
 // 各专区供应商规模
-// 本地供应商各专区分布：取自《供应商列表》按「所属专区」真实计数
+// 本地供应商各专区分布：取自供应商列表（Data/supplier_data.xlsx）按「所属专区」真实计数；其中有订单数取自订单表（Data/source_data.xlsx）
 // 电商入驻数：取自《专区电商入驻表》按「已入驻/需铺品（已入驻）」计数
 // 以上均由 gen_gysdz.py 提取进 dashboard-gysdz.json（zoneScale 字段）
 import { computed, ref } from 'vue'
@@ -9,8 +9,9 @@ import GYSDZ from '../data/dashboard-gysdz.json'
 // 数据接入 dashboard-gysdz.json（zoneScale：各专区本地/电商分布，由 gen_gysdz.py 提取）
 const rows = computed(() => GYSDZ.zoneScale.map(z => {
   const localTotal = z.localTotal
-  // 源数据无本地订单级明细，「有订单本地」暂以本地供应商总数近似
-  const localOrdered = z.localTotal
+  // 有订单的本地供应商数：gen_gysdz.py 用订单表（Data/source_data.xlsx）与供应商列表按专区、单位名称匹配得出；
+  // 旧版 dashboard-gysdz.json 没有该字段时，退回原来的近似值（本地供应商总数）
+  const localOrdered = z.localOrdered ?? z.localTotal
   const ecomTotal = z.ecomTotal
   const ecomOrdered = z.ecomOrdered
   const total = localTotal + ecomTotal

@@ -50,7 +50,7 @@ const cards = computed(() => [
     label: '采购企业数',
     value: props.kpis.buyerCount || 0,
     format: 'number',
-    hint: `产生订单的采购人：${props.kpis.purchaserCount || 0}个`,
+    hint: `有量的采购人：${props.kpis.purchaserCount || 0}个`,
     color: '#7c3aed'
   },
   {
