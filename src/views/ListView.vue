@@ -9,6 +9,49 @@ const copiedKey = ref('')
 const loaded = ref(false)
 const openMap = ref(sections.map(() => true))
 
+// 顶部标签页：专区销售明细（现有报表）+ 供应商统计（本月 Top10）
+const activeTab = ref('detail')
+
+// 本月供应商 Top10（gys_count.py 口径，由 process_data.py 生成）
+const supplierTop10 = DASHBOARD.supplierTop10 || {}
+const monthLabel = (supplierTop10.month || '').replace('-', '年') + '月'
+const top10Tabs = [
+  {
+    key: 'top10Buyer',
+    title: `${monthLabel}供应商服务采购人数量统计 Top10`,
+    headers: [
+      { title: '供应商', key: '供应商', align: 'start' },
+      { title: '服务采购人数', key: '服务采购人数', align: 'end' },
+      { title: '订单总额（元）', key: '订单总额', align: 'end' },
+      { title: '订单数量', key: '订单数量', align: 'end' }
+    ]
+  },
+  {
+    key: 'top10Amount',
+    title: `${monthLabel}供应商总销售额统计 Top10`,
+    headers: [
+      { title: '供应商', key: '供应商', align: 'start' },
+      { title: '订单总额（元）', key: '订单总额', align: 'end' },
+      { title: '订单数量', key: '订单数量', align: 'end' }
+    ]
+  },
+  {
+    key: 'top10Order',
+    title: `${monthLabel}供应商总销售订单统计 Top10`,
+    headers: [
+      { title: '供应商', key: '供应商', align: 'start' },
+      { title: '订单数量', key: '订单数量', align: 'end' },
+      { title: '订单总额（元）', key: '订单总额', align: 'end' }
+    ]
+  }
+]
+
+function top10Value(item, key) {
+  const v = item[key]
+  if (key === '订单总额') return Number(v).toFixed(2)
+  return String(v)
+}
+
 function toggleBlock(idx) {
   openMap.value[idx] = !openMap.value[idx]
 }
@@ -146,6 +189,52 @@ async function copyTable(sectionIdx, groupKey) {
   else fallbackCopy(text, done)
 }
 
+function buildTop10Html(tab) {
+  const rows = supplierTop10[tab.key] || []
+  let html = '<table style="border-collapse:collapse;">'
+  html += `<tr><td colspan="${tab.headers.length}" style="${XL_STYLE.title}">${escHtml(tab.title)}</td></tr>`
+  html += '<tr>'
+  tab.headers.forEach(h => { html += `<td style="${XL_STYLE.head}">${escHtml(h.title)}</td>` })
+  html += '</tr>'
+  rows.forEach(r => {
+    html += '<tr>'
+    tab.headers.forEach((h, i) => {
+      const isMoney = h.key === '订单总额'
+      const sty = XL_STYLE.data + (isMoney ? XL_STYLE.money : '')
+      html += `<td style="${sty}">${escHtml(top10Value(r, h.key))}</td>`
+    })
+    html += '</tr>'
+  })
+  html += '</table>'
+  return html
+}
+
+async function copyTop10(tab) {
+  const rows = supplierTop10[tab.key] || []
+  const lines = [tab.headers.map(h => h.title).join('\t')]
+  rows.forEach(r => lines.push(tab.headers.map(h => top10Value(r, h.key)).join('\t')))
+  const text = tab.title + '\n' + lines.join('\n')
+  const html = buildTop10Html(tab)
+  const key = 'top10-' + tab.key
+  const done = () => {
+    copiedKey.value = key
+    setTimeout(() => { if (copiedKey.value === key) copiedKey.value = '' }, 1800)
+  }
+  if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+    try {
+      const item = new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' })
+      })
+      await navigator.clipboard.write([item])
+      done()
+      return
+    } catch (e) { /* 降级 */ }
+  }
+  if (legacyHtmlCopy(html)) done()
+  else fallbackCopy(text, done)
+}
+
 function goScreen() {
   // 一次性令牌：让 ScreenView 本次挂载免密；直接访问 /screen 仍要密码
   sessionStorage.setItem('screenFromList', '1')
@@ -187,8 +276,20 @@ onMounted(() => {
       </div>
     </header>
 
-    <div class="report">
-      <section v-for="(section, idx) in sections" :key="section.title" class="report-block">
+    <!-- 标签页：专区销售明细 + 统计概览（空白待补） -->
+    <v-tabs v-model="activeTab" class="list-tabs" color="primary" density="compact" align-tabs="start">
+      <v-tab value="detail">
+        <span class="mdi mdi-table-large"></span> 专区销售明细
+      </v-tab>
+      <v-tab value="stats">
+        <span class="mdi mdi-chart-box-outline"></span> 统计概览
+      </v-tab>
+    </v-tabs>
+
+    <v-window v-model="activeTab">
+      <v-window-item value="detail">
+        <div class="report">
+          <section v-for="(section, idx) in sections" :key="section.title" class="report-block">
         <div class="block-head" @click="toggleBlock(idx)">
           <span class="block-bar"></span>
           <h2>{{ section.title }}</h2>
@@ -235,8 +336,57 @@ onMounted(() => {
             </v-data-table>
           </div>
         </div>
-      </section>
-    </div>
+          </section>
+        </div>
+      </v-window-item>
+
+      <!-- 供应商统计：本月 Top10 三张表 -->
+      <v-window-item value="stats">
+        <div class="stats-panel">
+          <div class="top10-grid">
+            <div v-for="tab in top10Tabs" :key="tab.key" class="panel-card top10-card">
+              <div class="card-head">
+                <div class="card-title">
+                  <span class="card-icon mdi mdi-trophy-outline"></span>
+                  <h3>{{ tab.title }}</h3>
+                </div>
+                <button
+                  class="copy-btn"
+                  :class="{ copied: copiedKey === 'top10-' + tab.key }"
+                  @click="copyTop10(tab)"
+                >
+                  <span class="mdi" :class="copiedKey === 'top10-' + tab.key ? 'mdi-check' : 'mdi-content-copy'"></span>
+                  {{ copiedKey === 'top10-' + tab.key ? '已复制' : '复制' }}
+                </button>
+              </div>
+              <v-data-table
+                :headers="tab.headers"
+                :items="supplierTop10[tab.key] || []"
+                item-value="供应商"
+                density="compact"
+                class="report-table"
+                height="470"
+                items-per-page="-1"
+                hide-default-footer
+              >
+                <template #[`item.供应商`]="{ item }">
+                  <span :title="item['供应商']">{{ item['供应商'] }}</span>
+                </template>
+                <template #[`item.服务采购人数`]="{ item }">
+                  <span class="num">{{ fmtInt(item['服务采购人数']) }}</span>
+                </template>
+                <template #[`item.订单数量`]="{ item }">
+                  <span class="num">{{ fmtInt(item['订单数量']) }}</span>
+                </template>
+                <template #[`item.订单总额`]="{ item }">
+                  <span class="num money">{{ fmtMoney(item['订单总额']) }}</span>
+                </template>
+              </v-data-table>
+            </div>
+          </div>
+        </div>
+      </v-window-item>
+    </v-window>
 
     <footer class="list-footer">阳光优采经营驾驶舱 · 数据统计报表</footer>
   </div>
@@ -286,8 +436,49 @@ onMounted(() => {
 .back-btn:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
 .back-arrow { font-size: 18px; line-height: 0; vertical-align: -2px; margin-right: 2px; }
 
-.report { margin-top: 24px; }
+/* 顶部标签页 */
+.list-tabs { margin-top: 18px; border-bottom: 1px solid #dbe4f0; }
+.list-tabs :deep(.v-tab) {
+  min-width: 170px;
+  padding: 0 28px;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: none;
+}
+.list-tabs :deep(.v-tab .mdi) { margin-right: 8px; font-size: 18px; }
+
+/* 两个 tab 内容区共用同一套面板背景 */
+.stats-panel,
+.report {
+  margin-top: 24px;
+  background: #f7faff;
+  border: 1px solid #e4eaf2;
+  border-radius: 12px;
+  box-shadow: 0 2px 14px rgba(26, 35, 50, 0.04);
+  padding: 18px 20px;
+}
+.stats-panel { min-height: 420px; padding-bottom: 20px; }
+.top10-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.top10-card { padding: 16px 16px 8px; }
+.top10-card .card-head { align-items: flex-start; }
+.top10-card .card-title { min-width: 0; }
+.top10-card .card-title h3 {
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.top10-card :deep(.report-table td:first-child) {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .report-block { margin-bottom: 28px; }
+.report-block:last-child { margin-bottom: 16px; }
+/* 外层加底色后，区块标题改用白底以形成层次 */
+.report .block-head { background: #fff; }
 .block-head {
   display: flex;
   align-items: center;
@@ -348,8 +539,20 @@ onMounted(() => {
   border-bottom: 1px solid #dbe4f0 !important;
   white-space: nowrap;
   height: 38px;
+  padding-left: 12px;
+  padding-right: 12px;
 }
-.report-table :deep(td) { font-size: 13px; color: #263149; border-bottom: 1px solid #eef2f7 !important; height: 40px; }
+.report-table :deep(td) {
+  font-size: 13px;
+  color: #263149;
+  border-bottom: 1px solid #eef2f7 !important;
+  height: 40px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+/* 最后一列与表体右边缘留出间距 */
+.report-table :deep(th:last-child),
+.report-table :deep(td:last-child) { padding-right: 16px; }
 .report-table :deep(tbody tr:hover) { background: #f9fbfe !important; }
 .report-table :deep(.total-row) { background: #eff5ff !important; }
 .report-table :deep(.total-row td) { border-top: 1px solid #c7d8f5 !important; }
@@ -360,6 +563,9 @@ onMounted(() => {
 
 .list-footer { margin-top: 20px; text-align: center; font-size: 11px; color: #a8b4c4; }
 
+@media (max-width: 1500px) {
+  .top10-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 1100px) {
   .table-grid { grid-template-columns: 1fr; }
 }

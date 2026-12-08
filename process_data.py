@@ -465,6 +465,51 @@ if len(orders) > 0:
             ]
         })
 
+# ============ 本月供应商 Top10 统计（gys_count.py 口径） ============
+# 三张榜：服务采购人数 / 总销售额 / 总销售订单，均取本月数据、按供应商聚合
+# 沿用 gys_count.py 的聚合口径：采购人 nunique、订单号 nunique、订单金额 sum
+supplier_top10 = {}
+if len(orders) > 0:
+    _ref = orders['日期'].max()
+    _month_df = orders[(orders['日期'].dt.year == _ref.year) & (orders['日期'].dt.month == _ref.month)].copy()
+
+    def _top10(agg, sort_col, cols):
+        g = agg.sort_values(sort_col, ascending=False).head(10).reset_index(drop=True)
+        out = []
+        for _, r in g.iterrows():
+            item = {}
+            for col in cols:
+                v = r[col]
+                if col == '供应商':
+                    item[col] = str(v)
+                elif col in ('服务采购人数', '订单数量'):
+                    item[col] = int(v)
+                else:
+                    item[col] = round(float(v), 2)
+            out.append(item)
+        return out
+
+    _agg_buyer = _month_df.groupby('供应商').agg(
+        服务采购人数=('采购人', 'nunique'),
+        订单总额=('订单金额（元）', 'sum'),
+        订单数量=('订单号', 'nunique')
+    ).reset_index()
+    _agg_amount = _month_df.groupby('供应商').agg(
+        订单总额=('订单金额（元）', 'sum'),
+        订单数量=('订单号', 'nunique')
+    ).reset_index()
+    _agg_order = _month_df.groupby('供应商').agg(
+        订单数量=('订单号', 'nunique'),
+        订单总额=('订单金额（元）', 'sum')
+    ).reset_index()
+
+    supplier_top10 = {
+        'month': f"{_ref.year}-{_ref.month:02d}",
+        'top10Buyer': _top10(_agg_buyer, '服务采购人数', ['供应商', '服务采购人数', '订单总额', '订单数量']),
+        'top10Amount': _top10(_agg_amount, '订单总额', ['供应商', '订单总额', '订单数量']),
+        'top10Order': _top10(_agg_order, '订单数量', ['供应商', '订单数量', '订单总额'])
+    }
+
 # ============ 组装结果 ============
 result = {
     "generatedAt": now.strftime('%Y-%m-%d %H:%M'),
@@ -508,7 +553,8 @@ result = {
     "productPurchase": product_purchase_list,
     "categoryTop10": category_top10_list,
     "newZones": new_zones_list,
-    "reportSections": report_sections
+    "reportSections": report_sections,
+    "supplierTop10": supplier_top10
 }
 
 # 保存到 JSON（基于脚本目录，避免依赖运行时工作目录）
