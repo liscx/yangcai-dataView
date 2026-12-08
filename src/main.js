@@ -6,6 +6,7 @@ import { zhHans } from 'vuetify/locale'
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
 import App from './App.vue'
+import router from './router'
 import './style.css'
 
 const vuetify = createVuetify({
@@ -41,4 +42,4 @@ gsap.defaults({
   ease: 'power2.out'
 })
 
-createApp(App).use(vuetify).mount('#app')
+createApp(App).use(vuetify).use(router).mount('#app')

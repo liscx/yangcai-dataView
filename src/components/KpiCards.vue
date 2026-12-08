@@ -1,10 +1,18 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { gsap } from 'gsap'
 
 const props = defineProps({
   kpis: Object
 })
+
+const router = useRouter()
+
+// 仿「新点应收分成」：总交易金额卡片右上角「查看详情」→ /list 专区销售明细
+function goSalesDetail() {
+  router.push('/list')
+}
 
 const cardsRef = ref(null)
 let animationContext = null
@@ -23,7 +31,8 @@ const cards = computed(() => [
     value: props.kpis.totalAmount || 0,
     format: 'money',
     hint: `累计 ${formatExact(props.kpis.totalAmount || 0)}`,
-    color: '#2563eb'
+    color: '#2563eb',
+    interactive: true
   },
   {
     label: '月交易金额',
@@ -162,8 +171,13 @@ onUnmounted(() => animationContext?.revert())
       v-for="(card, index) in cards"
       :key="index"
       class="kpi"
+      :class="{ 'is-clickable': card.interactive }"
       :style="{ borderTopColor: card.color }"
+      :aria-label="card.interactive ? '点击查看专区销售明细' : null"
+      @click="card.interactive && goSalesDetail()"
     >
+      <span v-if="card.interactive" class="detail-link" aria-hidden="true">查看详情</span>
+      <span v-if="card.interactive" class="hover-tip">点击查看专区销售明细</span>
       <div class="label">{{ card.label }}</div>
       <div class="value" :style="card.format === 'mom' ? { color: momColor } : null">
         {{ formatValue(card.value, card.format) }}
@@ -192,16 +206,80 @@ onUnmounted(() => animationContext?.revert())
   box-shadow: var(--shadow);
   padding: 8px 10px;
   border-top: 2px solid;
-  transition: box-shadow var(--transition), transform var(--transition);
+  transition: box-shadow var(--transition), transform var(--transition), border-color var(--transition);
   cursor: default;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  position: relative;
 }
 
 .kpi:hover {
   box-shadow: var(--shadow-hover);
   transform: translateY(-2px);
+}
+
+/* 右上角「查看详情」：与「新点应收分成」一致，绝对定位不占布局、不改卡片长宽 */
+.kpi.is-clickable {
+  cursor: pointer;
+}
+
+.kpi.is-clickable:hover {
+  border-color: rgba(37, 99, 235, 0.45);
+  border-top-color: var(--blue);
+}
+
+.detail-link {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  color: var(--blue);
+  font-size: 11px;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  pointer-events: none;
+}
+
+.kpi.is-clickable:hover .detail-link {
+  text-decoration-thickness: 2px;
+}
+
+/* hover 时在「查看详情」下方浮出提示框 */
+.hover-tip {
+  position: absolute;
+  top: 28px;
+  right: 8px;
+  z-index: 30;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(26, 35, 50, 0.94);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(26, 35, 50, 0.22);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+  pointer-events: none;
+}
+
+.hover-tip::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  background: rgba(26, 35, 50, 0.94);
+  transform: rotate(45deg);
+}
+
+.kpi.is-clickable:hover .hover-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
 .label {
