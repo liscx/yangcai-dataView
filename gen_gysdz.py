@@ -41,12 +41,15 @@ from collections import Counter, defaultdict
 import openpyxl
 
 SRC_DIR = r"D:\dataView\源数据"
-OUT_PATH = r"D:\dataView\yangcai-dataView\src\data\dashboard-gysdz.json"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_PATH = os.path.join(_HERE, "src", "data", "dashboard-gysdz.json")
 
 SETTLEMENT_FILE = "阳光优采供应商结算.xlsx"
 # 供应商列表文件名带快照日期戳(形如 供应商列表20261113155613.xlsx)，按期更新；
-# 不写死具体文件名，改为按模糊匹配取目录中最新一份，避免下期文件名变化导致读不到
+# 不写死具体文件名，改为按模糊匹配取目录中最新一份，避免下期文件名变化导致读不到。
+# 当前投放目录有时直接给 supplier_data.xlsx，匹配不到日期戳文件时用它。
 SUPPLIER_PATTERN = "供应商列表*.xlsx"
+SUPPLIER_FALLBACK = "supplier_data.xlsx"
 ECOM_FILE = "专区电商入驻表.xlsx"
 PAY_FILE = "专区支付率.txt"   # 各专区「采购人支付率」(百分比 0-100)；文件未列出/缺省按 100% 计
 
@@ -90,7 +93,18 @@ def resolve_latest(pattern):
     return chosen
 
 
-SUPPLIER_FILE = resolve_latest(SUPPLIER_PATTERN)
+def resolve_supplier_file():
+    try:
+        return resolve_latest(SUPPLIER_PATTERN)
+    except FileNotFoundError:
+        fallback = os.path.join(SRC_DIR, SUPPLIER_FALLBACK)
+        if os.path.exists(fallback):
+            print(f"  [info] 未找到 {SUPPLIER_PATTERN}，改用 {SUPPLIER_FALLBACK}")
+            return SUPPLIER_FALLBACK
+        raise
+
+
+SUPPLIER_FILE = resolve_supplier_file()
 
 
 def parse_period(p):
@@ -217,8 +231,15 @@ def build_settlement():
 
 def build_zone_scale():
     # 本地供应商：供应商列表按所属专区计数
+    # 旧表在 Sheet0，当前 supplier_data.xlsx 在 Sheet1；跳过「测试数据」
     wb = load(f"{SRC_DIR}\\{SUPPLIER_FILE}")
-    ws = wb["Sheet0"]
+    ws = None
+    for sheet_name in ("Sheet0", "Sheet1"):
+        if sheet_name in wb.sheetnames:
+            ws = wb[sheet_name]
+            break
+    if ws is None:
+        raise KeyError(f"{SUPPLIER_FILE} 中没有 Sheet0/Sheet1，现有：{wb.sheetnames}")
     rows = list(ws.iter_rows(values_only=True))
     hdr = rows[0]
     data = rows[1:]
