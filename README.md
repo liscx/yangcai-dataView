@@ -23,14 +23,17 @@ AI_MODEL=gpt-4o-mini
 
 脚本会按以下顺序查找 Excel，然后生成看板数据：
 
-1. 上级目录的 `Data/source_data.xlsx`
-2. `src/assets/阳光优采交易订单.xlsx`
+1. 环境变量 `ORDER_SOURCE` 指定的文件
+2. 上级目录的 `Data/source_data.xlsx`
+3. `D:/dataView/源数据/阳光优采交易订单.xlsx`
+4. `D:/dataView/源数据/source_data.xlsx`
+5. `src/assets/阳光优采交易订单.xlsx`
 
 ```bash
 python process_data.py
 ```
 
-脚本输出 `src/data/dashboard.json`。
+脚本输出 `src/data/dashboard.json` 和 `src/data/order-details.json`。后者用于采购企业 / 供应商 Top10 的订单穿透。
 
 ## 构建
 

@@ -5,22 +5,21 @@ import calendar
 from datetime import datetime
 from pathlib import Path
 
-# 读取 Excel：两个路径的订单表都可用
-#   1) 项目外 Data/source_data.xlsx（自动化流水线投放位置）
-#   2) 项目内 src/assets/阳光优采交易订单.xlsx（项目自带，默认使用，数据最新）
-#   3) 也可用环境变量 ORDER_SOURCE 显式指定，如 D:/dataView/源数据/source_data.xlsx
+# 读取 Excel：多个路径的订单表都可用
+#   1) 环境变量 ORDER_SOURCE 显式指定
+#   2) 项目外 Data/source_data.xlsx（自动化流水线投放位置）
+#   3) D:/dataView/源数据 下的最新订单表
+#   4) 项目内 src/assets/阳光优采交易订单.xlsx
 # 所有路径基于本脚本所在目录解析，不依赖运行时工作目录
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BASE = os.path.dirname(_HERE)
 _PRIMARY = os.path.join(_BASE, 'Data', 'source_data.xlsx')
 _FALLBACK = os.path.join(_HERE, 'src', 'assets', '阳光优采交易订单.xlsx')
+_DATAVIEW_ORDER = os.path.join('D:/dataView/源数据', '阳光优采交易订单.xlsx')
+_DATAVIEW_SOURCE = os.path.join('D:/dataView/源数据', 'source_data.xlsx')
 _ENV_SOURCE = os.environ.get('ORDER_SOURCE', '').strip()
-if _ENV_SOURCE and os.path.exists(_ENV_SOURCE):
-    _SOURCE_PATH = _ENV_SOURCE
-elif os.path.exists(_PRIMARY):
-    _SOURCE_PATH = _PRIMARY
-else:
-    _SOURCE_PATH = _FALLBACK
+_SOURCE_CANDIDATES = [_ENV_SOURCE, _PRIMARY, _DATAVIEW_ORDER, _DATAVIEW_SOURCE, _FALLBACK]
+_SOURCE_PATH = next((p for p in _SOURCE_CANDIDATES if p and os.path.exists(p)), _FALLBACK)
 df = pd.read_excel(_SOURCE_PATH)
 
 # 按订单号去重，取订单首行金额
@@ -557,15 +556,95 @@ result = {
     "supplierTop10": supplier_top10
 }
 
+def _text(value):
+    if pd.isna(value):
+        return ''
+    return str(value).strip()
+
+
+def _num(value):
+    if pd.isna(value):
+        return 0
+    try:
+        return round(float(value), 2)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _date_text(value):
+    ts = pd.to_datetime(value, errors='coerce')
+    if pd.isna(ts):
+        return ''
+    if ts.hour == 0 and ts.minute == 0 and ts.second == 0:
+        return ts.strftime('%Y-%m-%d')
+    return ts.strftime('%Y-%m-%d %H:%M:%S')
+
+
+def build_order_details(frame, order_frame):
+    """按订单号汇总订单头 + 商品明细，供 Top10 穿透使用。"""
+    lines = frame.copy()
+    lines['订单号'] = lines['订单号'].ffill()
+    items_map = {}
+    for _, row in lines.iterrows():
+        order_no = _text(row.get('订单号'))
+        if not order_no:
+            continue
+        qty = row.get('数量')
+        if pd.isna(qty):
+            qty = row.get('商品数量')
+        items_map.setdefault(order_no, []).append({
+            'name': _text(row.get('商品名称')),
+            'qty': _num(qty),
+            'price': _num(row.get('单价（元）')),
+            'category': _text(row.get('商品目录名称'))
+        })
+
+    details = []
+    valid_orders = order_frame.dropna(subset=['订单号'])
+    for _, row in valid_orders.iterrows():
+        order_no = _text(row.get('订单号'))
+        if not order_no:
+            continue
+        details.append({
+            'orderNo': order_no,
+            'createdAt': _date_text(row.get('订单创建时间')),
+            'zone': _text(row.get('专区名称')),
+            'buyer': _text(row.get('采购企业')),
+            'department': _text(row.get('采购部门')),
+            'purchaser': _text(row.get('采购人')),
+            'supplier': _text(row.get('供应商')),
+            'supplierType': _text(row.get('供应商类型')),
+            'status': _text(row.get('订单状态')),
+            'amount': _num(row.get('订单金额（元）')),
+            'address': _text(row.get('收货地址')),
+            'items': items_map.get(order_no, [])
+        })
+
+    details.sort(key=lambda item: item.get('createdAt') or '', reverse=True)
+    return details
+
+
 # 保存到 JSON（基于脚本目录，避免依赖运行时工作目录）
 output_path = Path(_HERE) / 'src' / 'data' / 'dashboard.json'
 output_path.parent.mkdir(parents=True, exist_ok=True)
 with open(output_path, 'w', encoding='utf-8') as f:
     json.dump(result, f, ensure_ascii=False, indent=2)
 
+order_details = {
+    'generatedAt': now.strftime('%Y-%m-%d %H:%M'),
+    'dataEndDate': data_end_date,
+    'source': os.path.basename(_SOURCE_PATH),
+    'orders': build_order_details(df, orders)
+}
+order_output_path = Path(_HERE) / 'src' / 'data' / 'order-details.json'
+with open(order_output_path, 'w', encoding='utf-8') as f:
+    json.dump(order_details, f, ensure_ascii=False, indent=2)
+
 print(f'数据源: {_SOURCE_PATH}')
 print(f'数据已生成: {output_path}')
+print(f'订单明细已生成: {order_output_path}')
 print(f'总订单数: {total_orders}')
 print(f'总金额: {total_amount:,.2f}')
 print(f'数据截至: {data_end_date}')
 print(f'报表区块: {len(report_sections)} 个')
+print(f'订单明细: {len(order_details["orders"])} 笔')

@@ -6,6 +6,12 @@ const props = defineProps({
   ecommerceData: Array,
   localData: Array
 })
+const emit = defineEmits(['drill'])
+
+function openDrill(item) {
+  if (!item?.name) return
+  emit('drill', { kind: 'supplier', name: item.name })
+}
 
 const ecomCardRef = ref(null)
 const localCardRef = ref(null)
@@ -241,6 +247,9 @@ onUnmounted(() => {
             <tr
               v-for="(item, index) in sortedEcomData"
               :key="item.name"
+              class="drill-row"
+              :title="`查看 ${item.name} 的订单明细`"
+              @click.stop="openDrill(item)"
             >
               <td>
                 <span class="rank" :class="getRankClass(index)">{{ index + 1 }}</span>
@@ -316,6 +325,9 @@ onUnmounted(() => {
             <tr
               v-for="(item, index) in sortedLocalData"
               :key="item.name"
+              class="drill-row"
+              :title="`查看 ${item.name} 的订单明细`"
+              @click.stop="openDrill(item)"
             >
               <td>
                 <span class="rank" :class="getRankClass(index)">{{ index + 1 }}</span>
@@ -533,6 +545,18 @@ td.num.font-bold {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.drill-row {
+  cursor: pointer;
+}
+
+.drill-row:hover td {
+  background: #f3f7fc;
+}
+
+.drill-row:hover .name-cell {
+  color: #2563eb;
 }
 
 .rank {

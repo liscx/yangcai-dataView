@@ -20,6 +20,7 @@ import TopStackCards from '../components/TopStackCards.vue'
 import SupplierTypeStackCards from '../components/SupplierTypeStackCards.vue'
 import ProductPurchaseTop10 from '../components/ProductPurchaseTop10.vue'
 import DashboardFooter from '../components/DashboardFooter.vue'
+import OrderDetailModal from '../components/OrderDetailModal.vue'
 import { startTracking } from '../tracking.js'
 
 const appRef = ref(null)
@@ -37,6 +38,12 @@ const scaleRatio = ref(window.innerWidth / 1920)
 const showAiInsight = ref(false)
 const dashboardReady = ref(false)
 const entryMethod = ref(fromList ? 'from-list' : '')  // 'password' | 'logo-backdoor' | 'from-list'
+const orderDrill = ref(null)
+
+function openOrderDrill(payload) {
+  if (!payload?.name) return
+  orderDrill.value = payload
+}
 
 provide('authed', authed)
 
@@ -289,11 +296,13 @@ onUnmounted(() => {
         :buyer-data="DATA.buyerRank"
         :supplier-data="DATA.supplierRank"
         data-track-id="top-stack" data-track="采购企业 top10·供应商 top10"
+        @drill="openOrderDrill"
       />
       <SupplierTypeStackCards
         :ecommerce-data="DATA.ecommerceSuppliers"
         :local-data="DATA.localSuppliers"
         data-track-id="supplier-type-stack" data-track="电商供应商 top10·本地供应商 top10"
+        @drill="openOrderDrill"
       />
       <!-- 底部第 3 列：堆叠卡（三级类目 Top10 / 商品采购 top10） -->
       <StackPair front-label="三级类目" back-label="商品采购" data-track-id="stack-category" data-track="三级类目 Top10·商品采购 top10">
@@ -308,6 +317,12 @@ onUnmounted(() => {
 
     <!-- 底部 -->
     <DashboardFooter data-track-id="footer" data-track="页脚" />
+    <OrderDetailModal
+      :open="!!orderDrill"
+      :kind="orderDrill?.kind || 'buyer'"
+      :name="orderDrill?.name || ''"
+      @close="orderDrill = null"
+    />
     </main>
     </div>
   </div>
