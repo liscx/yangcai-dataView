@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-22 16:33",
+  "generatedAt": "2026-12-23 11:22",
   "dataEndDate": "2026-12-22",
   "source": "阳光优采交易订单.xlsx",
   "kpis": {
     "totalAmount": 9807885.69,
-    "totalOrders": 2014,
-    "avgAmount": 4869.85,
+    "totalOrders": 2013,
+    "avgAmount": 4872.27,
     "zoneCount": 16,
     "weekAmount": 253416.01,
     "weekOrders": 25,
@@ -15,7 +15,7 @@
     "purchaserCount": 278,
     "supplierCount": 113,
     "ecommerceSupplierCount": 25,
-    "localSupplierCount": 90,
+    "localSupplierCount": 89,
     "curMonthAmount": 2501396.32,
     "curMonthOrders": 233,
     "prevMonthAmount": 976768.13,
@@ -108,13 +108,13 @@
   "supplierTypes": [
     {
       "name": "本地供应商",
-      "count": 717,
-      "amount": 7951666.91
+      "count": 716,
+      "amount": 7951591.86
     },
     {
       "name": "电商供应商",
-      "count": 1296,
-      "amount": 1856218.78
+      "count": 1297,
+      "amount": 1856293.83
     }
   ],
   "monthTrend": [
@@ -3422,8 +3422,8 @@
     },
     {
       "name": "西安齐心信息科技有限公司",
-      "count": 5,
-      "amount": 69848.07
+      "count": 6,
+      "amount": 69923.12
     },
     {
       "name": "深圳齐心集团股份有限公司",
@@ -3956,11 +3956,6 @@
       "name": "常州亚诚信息工程有限公司",
       "count": 1,
       "amount": 236.0
-    },
-    {
-      "name": "西安齐心信息科技有限公司",
-      "count": 1,
-      "amount": 75.05
     },
     {
       "name": "北京鸿昌一创文具礼品有限责任公司",
@@ -12717,13 +12712,13 @@
           "rows": [
             {
               "name": "本地供应商",
-              "orders": 717,
-              "amount": 7951666.91
+              "orders": 716,
+              "amount": 7951591.86
             },
             {
               "name": "电商供应商",
-              "orders": 1296,
-              "amount": 1856218.78
+              "orders": 1297,
+              "amount": 1856293.83
             }
           ],
           "total": {

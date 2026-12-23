@@ -2,11 +2,22 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import DASHBOARD from '../data/dashboard.json'
+import OrderDetailModal from '../components/OrderDetailModal.vue'
 
 const router = useRouter()
 const sections = DASHBOARD.reportSections || []
 const copiedKey = ref('')
 const loaded = ref(false)
+const orderDrill = ref(null)
+
+function openSupplierDrill(name) {
+  if (!name) return
+  orderDrill.value = {
+    kind: 'supplier',
+    name,
+    month: supplierTop10.month || ''
+  }
+}
 const openMap = ref(sections.map(() => true))
 
 // 顶部标签页：专区销售明细（现有报表）+ 供应商统计（本月 Top10）
@@ -370,7 +381,12 @@ onMounted(() => {
                 hide-default-footer
               >
                 <template #[`item.供应商`]="{ item }">
-                  <span :title="item['供应商']">{{ item['供应商'] }}</span>
+                  <button
+                    class="drill-link"
+                    type="button"
+                    :title="`查看 ${item['供应商']} 的当月订单`"
+                    @click="openSupplierDrill(item['供应商'])"
+                  >{{ item['供应商'] }}</button>
                 </template>
                 <template #[`item.服务采购人数`]="{ item }">
                   <span class="num">{{ fmtInt(item['服务采购人数']) }}</span>
@@ -389,6 +405,13 @@ onMounted(() => {
     </v-window>
 
     <footer class="list-footer">阳光优采经营驾驶舱 · 数据统计报表</footer>
+    <OrderDetailModal
+      :open="!!orderDrill"
+      :kind="orderDrill?.kind || 'supplier'"
+      :name="orderDrill?.name || ''"
+      :month="orderDrill?.month || ''"
+      @close="orderDrill = null"
+    />
   </div>
 </template>
 
@@ -460,6 +483,16 @@ onMounted(() => {
   padding: 18px 20px;
 }
 .stats-panel { min-height: 420px; padding-bottom: 20px; }
+.drill-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.drill-link:hover { color: #2563eb; }
 .top10-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .top10-card { padding: 16px 16px 8px; }
 .top10-card .card-head { align-items: flex-start; }

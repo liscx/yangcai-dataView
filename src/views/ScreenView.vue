@@ -321,6 +321,8 @@ onUnmounted(() => {
       :open="!!orderDrill"
       :kind="orderDrill?.kind || 'buyer'"
       :name="orderDrill?.name || ''"
+      :supplier-type="orderDrill?.supplierType || ''"
+      :month="orderDrill?.month || ''"
       @close="orderDrill = null"
     />
     </main>

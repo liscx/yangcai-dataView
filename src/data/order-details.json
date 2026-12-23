@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22 16:33",
+  "generatedAt": "2026-12-23 11:22",
   "dataEndDate": "2026-12-22",
   "source": "阳光优采交易订单.xlsx",
   "orders": [
@@ -42644,7 +42644,7 @@
       "department": "陕西企业阳光采购交易平台",
       "purchaser": "程士晖",
       "supplier": "西安齐心信息科技有限公司",
-      "supplierType": "本地供应商",
+      "supplierType": "电商供应商",
       "status": "收货完成",
       "amount": 75.05,
       "address": "长安北路1号陕西企业阳光采购交易平台",

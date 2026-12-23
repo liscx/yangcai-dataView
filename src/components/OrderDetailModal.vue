@@ -1,31 +1,72 @@
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue'
-import ORDER_DETAILS from '../data/order-details.json'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   kind: { type: String, default: 'buyer' },
-  name: { type: String, default: '' }
+  name: { type: String, default: '' },
+  supplierType: { type: String, default: '' },
+  month: { type: String, default: '' }
 })
 const emit = defineEmits(['close'])
 
 const PAGE_SIZES = [10, 20, 50]
 const keyword = ref('')
 const zoneFilter = ref('all')
+const statusFilter = ref('all')
 const page = ref(1)
 const pageSize = ref(10)
 const expanded = ref(new Set())
+const loading = ref(false)
+const loadError = ref('')
+const orderDetails = ref({ dataEndDate: '', orders: [] })
+let detailsPromise = null
 
 const isBuyer = computed(() => props.kind === 'buyer')
 const title = computed(() => props.name || (isBuyer.value ? '采购企业订单明细' : '供应商订单明细'))
 const counterpartLabel = computed(() => isBuyer.value ? '供应商' : '采购企业')
+const scopeHint = computed(() => {
+  const parts = []
+  if (props.supplierType) parts.push(props.supplierType)
+  if (props.month) parts.push(`${props.month} 当月`)
+  return parts.join(' · ')
+})
+
+function buyerName(order) {
+  return (order.buyer || order.department || '').trim()
+}
+
+async function ensureDetails() {
+  if (orderDetails.value.orders.length) return
+  if (!detailsPromise) {
+    loading.value = true
+    loadError.value = ''
+    detailsPromise = import('../data/order-details.json')
+      .then(mod => {
+        orderDetails.value = mod.default || { dataEndDate: '', orders: [] }
+      })
+      .catch(err => {
+        detailsPromise = null
+        loadError.value = '订单明细加载失败'
+        console.warn('[order-detail]', err)
+      })
+      .finally(() => {
+        loading.value = false
+      })
+  }
+  await detailsPromise
+}
 
 const matchedOrders = computed(() => {
   const target = (props.name || '').trim()
   if (!target) return []
-  return (ORDER_DETAILS.orders || []).filter(order =>
-    isBuyer.value ? order.buyer === target : order.supplier === target
-  )
+  return (orderDetails.value.orders || []).filter(order => {
+    if (props.month && !(order.createdAt || '').startsWith(props.month)) return false
+    if (isBuyer.value) return (order.buyer || '').trim() === target
+    if (order.supplier !== target) return false
+    if (props.supplierType && order.supplierType !== props.supplierType) return false
+    return true
+  })
 })
 
 const zoneOptions = computed(() => {
@@ -33,15 +74,22 @@ const zoneOptions = computed(() => {
   return names.sort((a, b) => a.localeCompare(b, 'zh-CN'))
 })
 
+const statusOptions = computed(() => {
+  const names = [...new Set(matchedOrders.value.map(order => order.status).filter(Boolean))]
+  return names.sort((a, b) => a.localeCompare(b, 'zh-CN'))
+})
+
 const filteredOrders = computed(() => {
   const q = keyword.value.trim().toLowerCase()
   return matchedOrders.value.filter(order => {
     if (zoneFilter.value !== 'all' && order.zone !== zoneFilter.value) return false
+    if (statusFilter.value !== 'all' && order.status !== statusFilter.value) return false
     if (!q) return true
     const haystack = [
       order.orderNo,
       order.zone,
       order.buyer,
+      order.department,
       order.supplier,
       order.purchaser,
       order.status,
@@ -57,7 +105,7 @@ const summary = computed(() => {
   return {
     count: rows.length,
     amount,
-    counterpartCount: new Set(rows.map(row => isBuyer.value ? row.supplier : row.buyer).filter(Boolean)).size
+    counterpartCount: new Set(rows.map(row => isBuyer.value ? row.supplier : buyerName(row)).filter(Boolean)).size
   }
 })
 
@@ -122,7 +170,7 @@ function onKey(e) {
   if (e.key === 'Escape') emit('close')
 }
 
-watch([keyword, zoneFilter, pageSize], () => {
+watch([keyword, zoneFilter, statusFilter, pageSize], () => {
   page.value = 1
   expanded.value = new Set()
 })
@@ -131,21 +179,28 @@ watch(totalPages, total => {
   if (page.value > total) page.value = total
 })
 
-watch(() => props.open, v => {
+watch(() => props.open, async v => {
   if (v) {
     keyword.value = ''
     zoneFilter.value = 'all'
+    statusFilter.value = 'all'
     page.value = 1
     pageSize.value = 10
     expanded.value = new Set()
+    document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', onKey)
     window.__ygycTrack?.('view', 'order-detail-modal', '订单明细', props.name)
+    await ensureDetails()
   } else {
+    document.body.style.overflow = ''
     document.removeEventListener('keydown', onKey)
   }
 })
 
-onUnmounted(() => document.removeEventListener('keydown', onKey))
+onUnmounted(() => {
+  document.body.style.overflow = ''
+  document.removeEventListener('keydown', onKey)
+})
 </script>
 
 <template>
@@ -162,7 +217,9 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
           <div>
             <h2>{{ title }}</h2>
             <span class="modal-sub">
-              {{ isBuyer ? '采购企业' : '供应商' }}订单明细 · 数据截至 {{ ORDER_DETAILS.dataEndDate }}
+              {{ isBuyer ? '采购企业' : '供应商' }}订单明细
+              <template v-if="scopeHint"> · {{ scopeHint }}</template>
+              · 数据截至 {{ orderDetails.dataEndDate || '—' }}
             </span>
           </div>
           <button class="close-btn" aria-label="关闭" @click="emit('close')">×</button>
@@ -188,6 +245,10 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
           <select v-model="zoneFilter" class="filter-select" aria-label="专区名称筛选">
             <option value="all">专区名称：全部</option>
             <option v-for="zone in zoneOptions" :key="zone" :value="zone">{{ zone }}</option>
+          </select>
+          <select v-model="statusFilter" class="filter-select status-select" aria-label="订单状态筛选">
+            <option value="all">订单状态：全部</option>
+            <option v-for="status in statusOptions" :key="status" :value="status">{{ status }}</option>
           </select>
           <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -220,8 +281,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
                 </td>
                 <td>{{ order.createdAt || '—' }}</td>
                 <td :title="order.zone">{{ order.zone || '—' }}</td>
-                <td :title="isBuyer ? order.supplier : order.buyer">
-                  {{ (isBuyer ? order.supplier : order.buyer) || '—' }}
+                <td :title="isBuyer ? order.supplier : buyerName(order)">
+                  {{ (isBuyer ? order.supplier : buyerName(order)) || '—' }}
                 </td>
                 <td>{{ order.purchaser || '—' }}</td>
                 <td>
@@ -256,7 +317,17 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
                 </td>
               </tr>
             </tbody>
-            <tbody v-if="!filteredOrders.length">
+            <tbody v-if="loading">
+              <tr>
+                <td colspan="7" class="empty-row">正在加载订单明细…</td>
+              </tr>
+            </tbody>
+            <tbody v-else-if="loadError">
+              <tr>
+                <td colspan="7" class="empty-row">{{ loadError }}</td>
+              </tr>
+            </tbody>
+            <tbody v-else-if="!filteredOrders.length">
               <tr>
                 <td colspan="7" class="empty-row">未找到匹配的订单</td>
               </tr>
@@ -433,6 +504,10 @@ onUnmounted(() => document.removeEventListener('keydown', onKey))
 .hit-count,
 .pager-size select {
   flex-shrink: 0;
+}
+
+.status-select {
+  max-width: 150px;
 }
 
 .filter-select {

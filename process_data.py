@@ -22,8 +22,8 @@ _SOURCE_CANDIDATES = [_ENV_SOURCE, _PRIMARY, _DATAVIEW_ORDER, _DATAVIEW_SOURCE, 
 _SOURCE_PATH = next((p for p in _SOURCE_CANDIDATES if p and os.path.exists(p)), _FALLBACK)
 df = pd.read_excel(_SOURCE_PATH)
 
-# 按订单号去重，取订单首行金额
-orders = df.drop_duplicates(subset='订单号', keep='first').copy()
+# 按订单号去重，取订单首行金额。空订单号是商品续行，不能当成一笔订单。
+orders = df.dropna(subset=['订单号']).drop_duplicates(subset='订单号', keep='first').copy()
 
 # 基础时间
 now = datetime.now()

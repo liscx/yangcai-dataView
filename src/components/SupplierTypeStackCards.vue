@@ -8,9 +8,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['drill'])
 
-function openDrill(item) {
+function openDrill(item, supplierType) {
   if (!item?.name) return
-  emit('drill', { kind: 'supplier', name: item.name })
+  emit('drill', { kind: 'supplier', name: item.name, supplierType })
 }
 
 const ecomCardRef = ref(null)
@@ -249,7 +249,7 @@ onUnmounted(() => {
               :key="item.name"
               class="drill-row"
               :title="`查看 ${item.name} 的订单明细`"
-              @click.stop="openDrill(item)"
+              @click.stop="openDrill(item, '电商供应商')"
             >
               <td>
                 <span class="rank" :class="getRankClass(index)">{{ index + 1 }}</span>
@@ -327,7 +327,7 @@ onUnmounted(() => {
               :key="item.name"
               class="drill-row"
               :title="`查看 ${item.name} 的订单明细`"
-              @click.stop="openDrill(item)"
+              @click.stop="openDrill(item, '本地供应商')"
             >
               <td>
                 <span class="rank" :class="getRankClass(index)">{{ index + 1 }}</span>
