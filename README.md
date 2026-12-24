@@ -17,7 +17,7 @@ AI_API_KEY=sk-your-api-key-here
 AI_MODEL=gpt-4o-mini
 ```
 
-前端统一请求 `/api/ai/chat/completions`。`npm run dev` 和 `npm run preview` 已提供该代理；如果生产环境直接托管 `dist` 静态文件，需要在网关中配置同路径的服务端代理。
+前端统一请求 `${import.meta.env.BASE_URL}api/ai/chat/completions`，当前 `base` 为 `/screen/`，即 `/screen/api/ai/chat/completions`。`npm run dev` 和 `npm run preview` 已提供该代理；如果生产环境直接托管 `dist` 静态文件，需要在网关中配置同路径的服务端代理。
 
 ## 更新看板数据
 

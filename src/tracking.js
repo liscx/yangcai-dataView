@@ -55,7 +55,7 @@ function flush() {
   const events = queue
   queue = []
   try {
-    fetch('/api/log-event', {
+    fetch(`${import.meta.env.BASE_URL}api/log-event`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ context, events }),

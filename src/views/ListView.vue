@@ -247,9 +247,9 @@ async function copyTop10(tab) {
 }
 
 function goScreen() {
-  // 一次性令牌：让 ScreenView 本次挂载免密；直接访问 /screen 仍要密码
+  // 一次性令牌：让 ScreenView 本次挂载免密；直接访问大屏仍要密码
   sessionStorage.setItem('screenFromList', '1')
-  router.push('/screen')
+  router.push('/')
 }
 
 const supplierHeaders = [

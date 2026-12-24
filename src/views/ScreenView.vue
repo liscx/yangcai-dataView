@@ -100,7 +100,7 @@ function checkPassword() {
 async function recordVisit(entry) {
   let ip = ''
   try {
-    const ipRes = await fetch('/api/client-ip')
+    const ipRes = await fetch(`${import.meta.env.BASE_URL}api/client-ip`)
     ip = (await ipRes.json()).ip || ''
   } catch (err) {
     console.warn('[visitor-log] client-ip failed:', err)
@@ -108,7 +108,7 @@ async function recordVisit(entry) {
 
   try {
     // 带上前端上下文 POST 给后端写日志
-    await fetch('/api/log-visit', {
+    await fetch(`${import.meta.env.BASE_URL}api/log-visit`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({

@@ -29,7 +29,7 @@ let refreshTimer = null
 let animationContext = null
 
 // AI API 配置
-const API_URL = '/api/ai/chat/completions'
+const API_URL = `${import.meta.env.BASE_URL}api/ai/chat/completions`
 
 // 内存缓存，刷新即失效
 let cachedText = null

@@ -3,6 +3,23 @@ import {defineConfig, loadEnv} from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
 
+function createScreenApiPrefix() {
+    function attach(server) {
+        server.middlewares.use((req, _res, next) => {
+            if (req.url && req.url.startsWith('/screen/api/')) {
+                req.url = req.url.slice('/screen'.length)
+            }
+            next()
+        })
+    }
+
+    return {
+        name: 'screen-api-prefix',
+        configureServer: attach,
+        configurePreviewServer: attach
+    }
+}
+
 function createAiProxy({apiBase, apiKey, model}) {
     async function handler(req, res) {
         if (req.method !== 'POST') {
@@ -255,7 +272,9 @@ function createVisitorLogger() {
 export default defineConfig(({mode}) => {
     const env = loadEnv(mode, process.cwd(), '')
     return {
+        base: '/screen/',
         plugins: [
+            createScreenApiPrefix(),
             vue(),
             vuetify({ autoImport: true }),
             createAiProxy({
@@ -268,7 +287,7 @@ export default defineConfig(({mode}) => {
         server: {
             host: '0.0.0.0',
             port: '8888',
-            open: true
+            open: '/screen/'
         }
     }
 })
